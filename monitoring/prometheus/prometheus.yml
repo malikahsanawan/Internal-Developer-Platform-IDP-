@@ -1,0 +1,37 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'idp-cluster'
+    environment: 'development'
+
+rule_files:
+  - "alert_rules.yml"
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'backstage'
+    static_configs:
+      - targets: ['backstage:7007']
+
+  - job_name: 'argocd'
+    static_configs:
+      - targets: ['argocd-server:8080']
+
+  - job_name: 'crossplane'
+    static_configs:
+      - targets: ['crossplane:8080']
+
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+

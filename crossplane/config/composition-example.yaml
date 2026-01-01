@@ -1,0 +1,27 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: eks-cluster
+spec:
+  writeConnectionSecretsToRef:
+    name: eks-cluster-connection
+    namespace: crossplane-system
+  compositeTypeRef:
+    apiVersion: example.org/v1alpha1
+    kind: XEKSCluster
+  resources:
+    - name: eks-cluster
+      base:
+        apiVersion: eks.aws.upbound.io/v1beta1
+        kind: Cluster
+        spec:
+          forProvider:
+            name: my-eks-cluster
+            roleArn: ${role_arn}
+            vpcConfig:
+              - subnetIds: ${subnet_ids}
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.name
+          toFieldPath: spec.forProvider.name
+

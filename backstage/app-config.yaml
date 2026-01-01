@@ -1,0 +1,77 @@
+app:
+  title: Internal Developer Platform
+  baseUrl: http://localhost:3000
+
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+  csp:
+    connect-src: ["'self'", 'http:', 'https:']
+  cors:
+    origin: http://localhost:3000
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  database:
+    client: pg
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+      database: ${POSTGRES_DB}
+
+integrations:
+  github:
+    - host: github.com
+      token: ${GITHUB_TOKEN}
+
+proxy:
+  '/argocd':
+    target: 'http://argocd-server:8080'
+    changeOrigin: true
+    headers:
+      Authorization: ${ARGOCD_TOKEN}
+  '/crossplane':
+    target: 'http://crossplane:8080'
+    changeOrigin: true
+  '/prometheus':
+    target: 'http://prometheus:9090'
+    changeOrigin: true
+
+techdocs:
+  builder: 'local'
+  generator:
+    runIn: 'local'
+  publisher:
+    type: 'local'
+
+catalog:
+  import:
+    entityFilename: catalog-info.yaml
+    pullRequestBranchName: backstage-integration
+  rules:
+    - allow: [Component, System, API, Resource, Location]
+  locations:
+    - type: url
+      target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
+
+scaffolder:
+  defaultAuthor:
+    name: Backstage
+    email: backstage@example.com
+  defaultCommitMessage: 'chore: created by Backstage'
+
+auth:
+  providers:
+    github:
+      development:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+
+permission:
+  enabled: true
+  policy:
+    plugin: catalog
+    decision: allow
+

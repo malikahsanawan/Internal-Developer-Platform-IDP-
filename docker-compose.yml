@@ -1,0 +1,114 @@
+version: '3.8'
+
+services:
+  # Backstage - Self-service Portal (using nginx proxy for now)
+  backstage:
+    image: nginx:alpine
+    container_name: idp-backstage
+    ports:
+      - "3000:80"
+    volumes:
+      - ./backstage/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./backstage/public:/usr/share/nginx/html:ro
+    networks:
+      - idp-network
+    command: >
+      sh -c "echo '<html><body><h1>IDP - Internal Developer Platform</h1>
+      <p>Backstage Portal</p>
+      <p>Status: Running</p>
+      <ul>
+      <li><a href=\"http://localhost:8081\">ArgoCD</a></li>
+      <li><a href=\"http://localhost:9090\">Prometheus</a></li>
+      <li><a href=\"http://localhost:3001\">Grafana</a></li>
+      </ul>
+      </body></html>' > /usr/share/nginx/html/index.html && nginx -g 'daemon off;'"
+
+  # PostgreSQL for Backstage
+  postgres:
+    image: postgres:15-alpine
+    container_name: idp-postgres
+    environment:
+      - POSTGRES_USER=backstage
+      - POSTGRES_PASSWORD=backstage
+      - POSTGRES_DB=backstage_plugin_catalog
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - idp-network
+
+  # Crossplane - Infrastructure Management (API server)
+  crossplane:
+    image: crossplane/crossplane:latest
+    container_name: idp-crossplane
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./crossplane/config:/etc/crossplane
+    networks:
+      - idp-network
+
+  # ArgoCD - GitOps CD (simplified for demo)
+  argocd-server:
+    image: quay.io/argoproj/argocd:latest
+    container_name: idp-argocd-server
+    ports:
+      - "8081:8080"
+    environment:
+      - ARGOCD_SERVER_ROOT_PATH=/
+      - ARGOCD_SERVER_BASE_HREF=/
+      - ARGOCD_SERVER_INSTANCES=1
+    command:
+      - argocd-server
+      - --staticassets
+      - /shared/app
+      - --insecure
+    networks:
+      - idp-network
+
+  # Prometheus - Metrics Collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: idp-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - idp-network
+
+  # Grafana - Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: idp-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    volumes:
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - idp-network
+
+volumes:
+  postgres_data:
+  crossplane_data:
+  argocd_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  idp-network:
+    driver: bridge
+
